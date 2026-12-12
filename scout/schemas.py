@@ -82,6 +82,7 @@ class RunNotes(BaseModel):
     duplicates_removed: int
     irrelevant_removed: int
     search_retries: int
+    salary_outliers_dropped: int = 0
     assumptions: list[str]
     warnings: list[str]
 

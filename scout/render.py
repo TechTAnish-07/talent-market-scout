@@ -16,6 +16,7 @@ def to_markdown(b: Brief) -> str:
     for qa in n.questions_and_answers:
         L.append(f"- Asked: {qa['q']} → Answered: {qa['a']}")
     L += [f"- Postings analysed: {n.postings_analysed} (duplicates removed: {n.duplicates_removed}, "
-          f"off-topic removed: {n.irrelevant_removed}, search retries: {n.search_retries})"]
+          f"off-topic removed: {n.irrelevant_removed}, search retries: {n.search_retries}"
+          + (f", salary outliers dropped: {n.salary_outliers_dropped}" if n.salary_outliers_dropped else "") + ")"]
     L += [f"- Assumption: {a}" for a in n.assumptions] + [f"- Warning: {w}" for w in n.warnings]
     return "\n".join(L) + "\n"

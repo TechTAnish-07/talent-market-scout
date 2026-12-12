@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 load_dotenv()
-from scout.graph import build_graph  # noqa: E402
+from scout.graph import build_graph, check_env  # noqa: E402
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="🔎", layout="wide")
 st.title("🔎 Talent Market Scout")
@@ -19,7 +19,8 @@ ss = st.session_state
 if "graph" not in ss:                      # one graph + MemorySaver per browser session
     ss.graph = build_graph()
     ss.thread_id = None
-    ss.questions = None                    # set while the graph is paused
+    ss.questions = None                    # set while paused at clarify()
+    ss.plan = None                         # set while paused at review_plan()
     ss.result = None
     ss.error = None
 
@@ -27,27 +28,31 @@ if "graph" not in ss:                      # one graph + MemorySaver per browser
 def handle(result: dict):
     """Inspect a graph result: either paused (interrupt) or finished."""
     if "__interrupt__" in result:
-        ss.questions = result["__interrupt__"][0].value["questions"]
+        payload = result["__interrupt__"][0].value
+        ss.questions = payload.get("questions")
+        ss.plan = payload.get("plan")
         ss.result = None
     else:
         ss.questions = None
+        ss.plan = None
         ss.result = result
 
 
 def start(request: str):
-    ss.thread_id, ss.error, ss.result, ss.questions = str(uuid.uuid4()), None, None, None
-    cfg = {"configurable": {"thread_id": ss.thread_id}}
+    ss.thread_id, ss.error, ss.result, ss.questions, ss.plan = str(uuid.uuid4()), None, None, None, None
+    cfg = {"configurable": {"thread_id": ss.thread_id}, "max_concurrency": 3}
     try:
+        check_env()
         with st.spinner("Scouting the market..."):
             handle(ss.graph.invoke({"raw_request": request}, cfg))
     except Exception as e:
         ss.error = f"{type(e).__name__}: {e}"
 
 
-def resume(answer: str):
-    cfg = {"configurable": {"thread_id": ss.thread_id}}
+def resume(answer):
+    cfg = {"configurable": {"thread_id": ss.thread_id}, "max_concurrency": 3}
     try:
-        with st.spinner("Resuming with your answers..."):
+        with st.spinner("Resuming..."):
             handle(ss.graph.invoke(Command(resume=answer), cfg))
     except Exception as e:
         ss.error = f"{type(e).__name__}: {e}"
@@ -77,6 +82,19 @@ if ss.questions:
         sub = st.form_submit_button("Continue", type="primary")
     if sub:
         resume(" ; ".join(f"{i}) {a}" for i, a in enumerate(answers, 1) if a.strip()) or "No answer given")
+        st.rerun()
+
+# ---- the second pause: plan approval
+if ss.plan:
+    st.info("Review or edit the search plan before fetching postings.")
+    with st.form("review_plan"):
+        titles = st.text_input("Title variants (comma-separated)", value=", ".join(ss.plan["title_variants"]))
+        where = st.text_input("Location", value=ss.plan["where"])
+        days = st.number_input("Max days old", min_value=1, max_value=90, value=int(ss.plan["max_days_old"]))
+        ok = st.form_submit_button("Approve & Fetch", type="primary")
+    if ok:
+        variants = [t.strip() for t in titles.split(",") if t.strip()][:4] or ss.plan["title_variants"]
+        resume({"title_variants": variants, "where": where.strip(), "max_days_old": int(days)})
         st.rerun()
 
 # ---- the brief

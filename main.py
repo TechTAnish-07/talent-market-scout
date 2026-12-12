@@ -9,19 +9,27 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 load_dotenv()
-from scout.graph import build_graph  # noqa: E402
+from scout.graph import build_graph, check_env  # noqa: E402
 
 
 def run(request: str, out_dir: str | None = None) -> dict:
+    check_env()
     graph = build_graph()                                   # MemorySaver checkpointer inside
-    cfg = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    cfg = {"configurable": {"thread_id": str(uuid.uuid4())}, "max_concurrency": 3}
     result = graph.invoke({"raw_request": request}, cfg)
-    while "__interrupt__" in result:                        # paused at clarify()
-        qs = result["__interrupt__"][0].value["questions"]
-        print("\nI need a bit more information:")
-        for i, q in enumerate(qs, 1):
-            print(f"  {i}. {q}")
-        answer = input("\nYour answer(s): ")
+    while "__interrupt__" in result:                        # paused at clarify() or review_plan()
+        payload = result["__interrupt__"][0].value
+        if "questions" in payload:
+            print("\nI need a bit more information:")
+            for i, q in enumerate(payload["questions"], 1):
+                print(f"  {i}. {q}")
+            answer = input("\nYour answer(s): ")
+        elif "plan" in payload:
+            pl = payload["plan"]
+            print(f"\nSearch plan: titles={pl['title_variants']}, where={pl['where']!r}, max_days_old={pl['max_days_old']}")
+            answer = input("Press Enter to approve, or enter comma-separated title variants: ")
+        else:
+            answer = input("\nInput required: ")
         result = graph.invoke(Command(resume=answer), cfg)  # resumes the same thread
     print("\n" + result["brief_markdown"])
     if out_dir:

@@ -2,6 +2,7 @@
 import json
 import operator
 import os
+import re
 from typing import Annotated, Optional, TypedDict
 
 from langchain.chat_models import init_chat_model
@@ -66,6 +67,20 @@ def _model():
     return _llm(os.getenv("LLM_MODEL", "claude-sonnet-5-5"), os.getenv("LLM_PROVIDER", "anthropic"))
 
 
+_PROVIDER_KEY = {"google_genai": "GOOGLE_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+
+
+def check_env() -> None:
+    """Fail fast with a clear message naming any missing API key."""
+    provider = os.getenv("LLM_PROVIDER", "anthropic")
+    required = ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"]
+    if provider in _PROVIDER_KEY:
+        required.append(_PROVIDER_KEY[provider])
+    missing = [k for k in required if not os.getenv(k)]
+    if missing:
+        raise RuntimeError(f"Missing required environment variable(s): {', '.join(missing)}")
+
+
 def structured(schema):
     """Structured output via Pydantic, retried on malformed output, optional fallback model."""
     primary = _model().with_structured_output(schema).with_retry(stop_after_attempt=3)
@@ -120,6 +135,23 @@ def plan(state: ScoutState) -> dict:
     human = json.dumps({k: state.get(k) for k in ("role", "location", "seniority", "work_mode")})
     sp: SearchPlan = structured(SearchPlan).invoke([SystemMessage(system), HumanMessage(human)])
     return {"plan": sp.model_dump(), "retries": 0, "postings": [], "broadened": False}
+
+
+def route_after_plan(state: ScoutState) -> str:
+    return "fetch" if os.getenv("AUTO_APPROVE_PLAN") == "1" else "review_plan"
+
+
+def review_plan(state: ScoutState) -> dict:
+    """Optional second pause: let the user approve or edit the search plan before fetching."""
+    resp = interrupt({"plan": state["plan"]})
+    if isinstance(resp, dict):
+        merged = {**state["plan"], **{k: v for k, v in resp.items() if v}}
+        return {"plan": merged}
+    if isinstance(resp, str) and resp.strip() and resp.strip().lower() not in {"ok", "yes", "y", "approve"}:
+        variants = [v.strip() for v in resp.split(",") if v.strip()]
+        if variants:
+            return {"plan": {**state["plan"], "title_variants": variants[:4]}}
+    return {}
 
 
 def fetch(state: ScoutState) -> dict:
@@ -198,6 +230,18 @@ def aggregate(state: ScoutState) -> dict:
     return {"stats": A.compute_stats(state.get("postings", []), skills, state["country"])}
 
 
+def _ungrounded_numbers(statement: str, stats: dict) -> list[str]:
+    """Return any numbers in an insight statement that do not trace back to stats."""
+    raw_stats = json.dumps(stats)
+    allowed = set(re.findall(r"\d+(?:\.\d+)?", raw_stats))
+    # Also allow rounded percentages (e.g. 0.57 -> 57%) and common window/percentile labels
+    for m in re.findall(r"0\.(\d+)", raw_stats):
+        allowed.add(str(round(float(f"0.{m}") * 100)))
+    allowed.update({"1", "2", "3", "7", "25", "50", "75"})
+    cleaned = re.sub(r"(?<=\d),(?=\d)", "", statement)
+    return [num for num in re.findall(r"\d+(?:\.\d+)?", cleaned) if num not in allowed]
+
+
 def write_brief(state: ScoutState) -> dict:
     from .render import to_markdown
     stats, n = state["stats"], len(state.get("postings", []))
@@ -206,7 +250,8 @@ def write_brief(state: ScoutState) -> dict:
         questions_and_answers=state.get("clarifications", []), postings_fetched=n + state.get("irrelevant_removed", 0),
         postings_analysed=n, duplicates_removed=state.get("dup_removed", 0),
         irrelevant_removed=state.get("irrelevant_removed", 0), search_retries=state.get("retries", 0),
-        assumptions=list(dict.fromkeys(state.get("assumptions", []))),
+        salary_outliers_dropped=sal.get("outliers_dropped", 0),
+        assumptions=A.dedupe_assumptions(state.get("assumptions", [])),
         warnings=list(dict.fromkeys(state.get("warnings", []))))
 
     if n == 0:
@@ -217,7 +262,7 @@ def write_brief(state: ScoutState) -> dict:
                       run_notes=notes, stats=stats)
     else:
         system = (
-            "You write a talent market brief for a customer-success manager. Use ONLY the numbers in the stats JSON; "
+            "You write a talent market brief for the hiring role given in the input JSON. Use ONLY the numbers in the stats JSON; "
             "never invent figures. You have no candidate-supply data, so judge the hiring outlook only from demand "
             "proxies (posting volume, recency, employer concentration, pay disclosure, skill breadth) and say which. "
             "Favourable = demand modest relative to talent / pay standard; Competitive = many employers chasing a "
@@ -236,6 +281,10 @@ def write_brief(state: ScoutState) -> dict:
         top = [known[s.lower()] for s in d.top_skills if s.lower() in known] or [s["skill"] for s in stats["skills"][:6]]
         insights = []
         for i in d.insights:
+            bad = _ungrounded_numbers(i.statement, stats)
+            if bad:
+                notes.warnings.append(f"Dropped insight with ungrounded number(s) {bad}: {i.statement}")
+                continue
             # Confidence reflects the size of the sample the claim was computed from (not how many matched)
             base = (sal["n_disclosed"] if i.category == "compensation"
                     else stats["postings_with_skill_analysis"] if i.category == "skills" else n)
@@ -258,14 +307,15 @@ def write_brief(state: ScoutState) -> dict:
 # ---------------------------------------------------------------- graph
 def build_graph(checkpointer=None):
     g = StateGraph(ScoutState)
-    for name, fn in [("intake", intake), ("clarify", clarify), ("plan", plan), ("fetch", fetch),
-                     ("broaden", broaden), ("analyze_dispatch", analyze_dispatch),
+    for name, fn in [("intake", intake), ("clarify", clarify), ("plan", plan), ("review_plan", review_plan),
+                     ("fetch", fetch), ("broaden", broaden), ("analyze_dispatch", analyze_dispatch),
                      ("analyze_batch", analyze_batch), ("aggregate", aggregate), ("write_brief", write_brief)]:
         g.add_node(name, fn)
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", route_after_intake, {"clarify": "clarify", "plan": "plan"})  # decision 1
     g.add_edge("clarify", "intake")            # re-parse with the answers
-    g.add_edge("plan", "fetch")
+    g.add_conditional_edges("plan", route_after_plan, {"review_plan": "review_plan", "fetch": "fetch"})
+    g.add_edge("review_plan", "fetch")
     g.add_conditional_edges("fetch", route_after_fetch,                                           # decision 2
                             {"broaden": "broaden", "analyze_dispatch": "analyze_dispatch", "aggregate": "aggregate"})
     g.add_edge("broaden", "fetch")
