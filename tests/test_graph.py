@@ -93,12 +93,12 @@ def test_interrupt_resume_and_batching_over_200(monkeypatch):
         r2 = graph.invoke(Command(resume="Software"), cfg)
         assert "__interrupt__" in r2 and "plan" in r2["__interrupt__"][0].value
 
-        # 3. Resumes same thread -> completes 5 batches (220 postings) + drops ungrounded insight
+        # 3. Resumes same thread -> completes 11 batches (220 postings, BATCH_SIZE=20) + drops ungrounded insight
         r3 = graph.invoke(Command(resume=""), cfg)
         b = r3["brief"]
         assert b["run_notes"]["postings_analysed"] == 220
         assert b["stats"]["postings_with_skill_analysis"] == 220
-        assert len(r3["batch_results"]) == 5
+        assert len(r3["batch_results"]) == 11
         assert len(b["insights"]) == 1  # ungrounded 999999 insight was dropped
         assert any("999999" in w for w in b["run_notes"]["warnings"])
 
@@ -120,3 +120,37 @@ def test_zero_postings_graceful_brief(monkeypatch):
         assert b["run_notes"]["postings_analysed"] == 0
         assert b["hiring_outlook"]["label"] is None
         assert b["run_notes"]["search_retries"] == 2
+
+
+def test_analyze_batch_retries_skipped_ids():
+    calls = []
+
+    class TwoPassRunner:
+        def invoke(self, msgs):
+            ids = [line.split("]")[0][1:] for line in msgs[1].content.splitlines() if line.startswith("[")]
+            calls.append(ids)
+            if len(calls) == 1:
+                return BatchSkills(items=[PostingSkills(id=ids[0], skills=["Java"])])  # skips ids[1]
+            return BatchSkills(items=[PostingSkills(id=pid, skills=["Spring"]) for pid in ids])
+
+    batch = [
+        {"id": "p1", "title": "Java Dev", "description": "Java"},
+        {"id": "p2", "title": "Java Dev", "description": "Spring"},
+    ]
+    with patch.object(G, "structured", return_value=TwoPassRunner()):
+        res = G.analyze_batch({"batch": batch, "role": "Java Engineer"})
+    assert calls == [["p1", "p2"], ["p2"]]
+    assert res["batch_results"][0]["skills"] == {"p1": ["Java"], "p2": ["Spring"]}
+
+
+def test_seniority_assumption_and_postings_fetched():
+    state = {
+        "role": "Java Engineer", "location": "Indore", "country": "in", "seniority": "junior",
+        "postings": [], "irrelevant_removed": 5, "dup_removed": 32, "retries": 2,
+        "stats": {"demand": {"relevant_postings": 0}, "salary": {"n_disclosed": 0, "currency": "INR", "period": "per year"},
+                  "skills": [], "postings_with_skill_analysis": 0},
+    }
+    res = G.write_brief(state)
+    rn = res["brief"]["run_notes"]
+    assert rn["postings_fetched"] == 37
+    assert any("junior" in a and "not filtered by level" in a for a in rn["assumptions"])

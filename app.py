@@ -2,6 +2,7 @@
 Handles the human-in-the-loop pause: when the graph interrupts, the questions are shown as a form and
 the answers resume the SAME thread via Command(resume=...)."""
 import json
+import os
 import uuid
 
 import streamlit as st
@@ -9,7 +10,7 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 load_dotenv()
-from scout.graph import build_graph, check_env  # noqa: E402
+from scout.graph import _PROVIDER_KEY, build_graph, check_env  # noqa: E402
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="🔎", layout="wide")
 st.title("🔎 Talent Market Scout")
@@ -18,11 +19,35 @@ st.caption("Turn a hiring request into an evidence-backed talent market brief.")
 ss = st.session_state
 if "graph" not in ss:                      # one graph + MemorySaver per browser session
     ss.graph = build_graph()
+    ss.server_env = {k: os.environ.get(k) for k in (*_PROVIDER_KEY.values(), "ADZUNA_APP_ID", "ADZUNA_APP_KEY")}
     ss.thread_id = None
     ss.questions = None                    # set while paused at clarify()
     ss.plan = None                         # set while paused at review_plan()
     ss.result = None
     ss.error = None
+
+
+def apply_ui_keys(llm_key: str, adzuna_id: str, adzuna_key: str) -> None:
+    """Apply client-supplied UI keys with priority over server .env keys."""
+    provider_var = _PROVIDER_KEY.get(os.getenv("LLM_PROVIDER", "anthropic"), "GOOGLE_API_KEY")
+    for env_var, val in ((provider_var, llm_key), ("ADZUNA_APP_ID", adzuna_id), ("ADZUNA_APP_KEY", adzuna_key)):
+        cleaned = val.strip()
+        if cleaned:
+            os.environ[env_var] = cleaned
+        elif ss.server_env.get(env_var):
+            os.environ[env_var] = ss.server_env[env_var]
+        else:
+            os.environ.pop(env_var, None)
+
+
+with st.sidebar:
+    st.subheader("🔑 API Keys (Optional)")
+    st.caption("Leave blank to use server `.env` keys. Keys entered here take priority.")
+    ui_llm_key = st.text_input("LLM API Key", type="password", placeholder="Overrides GOOGLE_API_KEY / provider key")
+    ui_adzuna_id = st.text_input("Adzuna App ID", type="password", placeholder="Overrides ADZUNA_APP_ID")
+    ui_adzuna_key = st.text_input("Adzuna App Key", type="password", placeholder="Overrides ADZUNA_APP_KEY")
+    active = [name for name, val in (("LLM", ui_llm_key), ("Adzuna ID", ui_adzuna_id), ("Adzuna Key", ui_adzuna_key)) if val.strip()]
+    st.caption(f"Using UI override for: {', '.join(active)}" if active else "Using server `.env` keys.")
 
 
 def handle(result: dict):
@@ -42,6 +67,7 @@ def start(request: str):
     ss.thread_id, ss.error, ss.result, ss.questions, ss.plan = str(uuid.uuid4()), None, None, None, None
     cfg = {"configurable": {"thread_id": ss.thread_id}, "max_concurrency": 3}
     try:
+        apply_ui_keys(ui_llm_key, ui_adzuna_id, ui_adzuna_key)
         check_env()
         with st.spinner("Scouting the market..."):
             handle(ss.graph.invoke({"raw_request": request}, cfg))
@@ -52,6 +78,7 @@ def start(request: str):
 def resume(answer):
     cfg = {"configurable": {"thread_id": ss.thread_id}, "max_concurrency": 3}
     try:
+        apply_ui_keys(ui_llm_key, ui_adzuna_id, ui_adzuna_key)
         with st.spinner("Resuming..."):
             handle(ss.graph.invoke(Command(resume=answer), cfg))
     except Exception as e:

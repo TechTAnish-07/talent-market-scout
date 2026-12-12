@@ -16,7 +16,7 @@ from .schemas import (Brief, BriefDraft, BatchSkills, HiringOutlook, Insight, Pa
                       Recommendations, RunNotes, SearchPlan)
 from .tools import search_jobs
 
-BATCH_SIZE = 50
+BATCH_SIZE = 20
 MAX_RETRIES = 2
 
 
@@ -210,14 +210,20 @@ def fan_out(state: ScoutState):
 def analyze_batch(payload: dict) -> dict:
     """One parallel branch: extract canonical skills for up to BATCH_SIZE postings."""
     batch = payload["batch"]
-    text = "\n\n".join(f"[{p['id']}] {p['title']}\n{p['description'][:700]}" for p in batch)
     system = (f"For each job posting for '{payload['role']}', list up to 12 hard skills, tools, technologies or "
               "certifications explicitly mentioned. Use canonical names (PostgreSQL not Postgres). No soft skills, "
               "no generic words. Return every posting id exactly as given; empty list if none.")
     try:
-        out: BatchSkills = structured(BatchSkills).invoke([SystemMessage(system), HumanMessage(text)])
-        valid = {p["id"] for p in batch}
-        return {"batch_results": [{"skills": {i.id: i.skills for i in out.items if i.id in valid}}]}
+        found: dict = {}
+        for _ in range(2):                      # 2nd pass re-asks only for ids the model skipped
+            todo = [p for p in batch if p["id"] not in found]
+            if not todo:
+                break
+            text = "\n\n".join(f"[{p['id']}] {p['title']}\n{p['description'][:700]}" for p in todo)
+            out = structured(BatchSkills).invoke([SystemMessage(system), HumanMessage(text)])
+            valid = {p["id"] for p in todo}
+            found.update({i.id: i.skills for i in out.items if i.id in valid})
+        return {"batch_results": [{"skills": found}]}
     except Exception as e:
         return {"batch_results": [{"skills": {}}],
                 "warnings": [f"Skill extraction failed for a batch of {len(batch)} postings: {type(e).__name__}"]}
@@ -247,12 +253,17 @@ def write_brief(state: ScoutState) -> dict:
     stats, n = state["stats"], len(state.get("postings", []))
     sal = stats["salary"]
     notes = RunNotes(
-        questions_and_answers=state.get("clarifications", []), postings_fetched=n + state.get("irrelevant_removed", 0),
+        questions_and_answers=state.get("clarifications", []),
+        postings_fetched=n + state.get("irrelevant_removed", 0) + state.get("dup_removed", 0),
         postings_analysed=n, duplicates_removed=state.get("dup_removed", 0),
         irrelevant_removed=state.get("irrelevant_removed", 0), search_retries=state.get("retries", 0),
         salary_outliers_dropped=sal.get("outliers_dropped", 0),
         assumptions=A.dedupe_assumptions(state.get("assumptions", [])),
         warnings=list(dict.fromkeys(state.get("warnings", []))))
+    if state.get("seniority"):
+        notes.assumptions.append(
+            f"Seniority '{state['seniority']}' was noted, but postings are not filtered by level (the API has no seniority field)."
+        )
 
     if n == 0:
         brief = Brief(role=state["role"], location=state["location"],
@@ -269,9 +280,11 @@ def write_brief(state: ScoutState) -> dict:
             "common profile; Hard to fill = scarce talent or heavy demand. For each insight set supporting_postings to "
             "the count the claim rests on (e.g. salary_n_disclosed for pay claims). Mention sparse pay disclosure if low. "
             "For employer or demand insights, supporting_postings = relevant_postings. "
+            "For skill insights, supporting_postings must equal that skill's postings value in stats.skills. "
             "Skill counts are LOWER BOUNDS because the API truncates job descriptions; say so once. "
             "The postings are NOT filtered by seniority, so never describe them as junior/senior roles; "
-            "if broadened_search is true, say the search was broadened to adjacent titles. "
+            "if broadened_search is true, say the search was broadened to adjacent titles and that postings include adjacent roles, not only the requested title. "
+            "Mention posting freshness if median_age_days is above 30. "
             "suggested_title must be a realistic job-ad title (e.g. 'Data Analyst'), never a report name. "
             f"Report pay in {sal['currency']} {sal['period']}.")
         human = json.dumps({"role": state["role"], "location": state["location"], "seniority": state.get("seniority"),
