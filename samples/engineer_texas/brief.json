@@ -1,0 +1,211 @@
+{
+  "role": "Software Engineer",
+  "location": "Texas",
+  "summary": "This talent market brief analyzes 60 postings for junior software engineers in Texas. The hiring outlook is judged using demand proxies including posting volume, employer concentration, and sparse pay disclosure.",
+  "insights": [
+    {
+      "statement": "There are 60 relevant postings across 33 distinct employers in Texas.",
+      "category": "demand",
+      "supporting_postings": 60,
+      "confidence": "Medium"
+    },
+    {
+      "statement": "Salary disclosure is sparse with only 11 postings disclosing pay out of 60.",
+      "category": "compensation",
+      "supporting_postings": 11,
+      "confidence": "Low"
+    },
+    {
+      "statement": "The median disclosed salary is 159300 USD per year, with a range from 75000 USD to 230000 USD per year.",
+      "category": "compensation",
+      "supporting_postings": 11,
+      "confidence": "Low"
+    },
+    {
+      "statement": "Top employing organizations include Housecall Pro with 6 postings and DataAnnotation with 5 postings.",
+      "category": "demand",
+      "supporting_postings": 11,
+      "confidence": "Low"
+    },
+    {
+      "statement": "C++ is the top technical skill appearing in 6 postings.",
+      "category": "skills",
+      "supporting_postings": 6,
+      "confidence": "Low"
+    }
+  ],
+  "recommendations": {
+    "suggested_title": "Junior Software Engineer Talent Market Brief - Texas",
+    "salary_band_low": 141250.0,
+    "salary_band_high": 194000.0,
+    "salary_currency": "USD",
+    "salary_period": "per year",
+    "top_skills": [
+      "C++",
+      "Linux",
+      "dbt",
+      "C",
+      "Java",
+      "SQL",
+      "TypeScript",
+      "PCI Express"
+    ]
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "The hiring outlook is competitive due to multiple active employers chasing a common profile alongside sparse pay disclosure and steady posting volume."
+  },
+  "run_notes": {
+    "questions_and_answers": [
+      {
+        "q": "What specific discipline of engineering are you looking for (e.g., Software, Mechanical, Civil)? | What level of seniority do you require (e.g., Junior, Senior, Lead)?",
+        "a": "software , 2. junioe"
+      }
+    ],
+    "postings_fetched": 60,
+    "postings_analysed": 60,
+    "duplicates_removed": 2,
+    "irrelevant_removed": 0,
+    "search_retries": 1,
+    "assumptions": [
+      "Assumed United States based on Texas location.",
+      "Assumed United States as the country based on Texas.",
+      "Assumed USD as currency for Texas, US."
+    ],
+    "warnings": [
+      "Search broadened (attempt 1): ['Software Engineer', 'Software Developer', 'Programmer', 'Full Stack Developer'], Texas, 90d"
+    ]
+  },
+  "stats": {
+    "demand": {
+      "relevant_postings": 60,
+      "median_age_days": 8.0,
+      "share_posted_last_7_days": 0.47,
+      "top_employers": [
+        [
+          "Housecall Pro",
+          6
+        ],
+        [
+          "DataAnnotation",
+          5
+        ],
+        [
+          "IBM",
+          4
+        ],
+        [
+          "Judge Group, Inc.",
+          4
+        ],
+        [
+          "dbt Labs",
+          4
+        ],
+        [
+          "SpaceX",
+          4
+        ],
+        [
+          "Jobot",
+          3
+        ],
+        [
+          "Maximus Inc.",
+          3
+        ]
+      ],
+      "distinct_employers": 33
+    },
+    "salary": {
+      "currency": "USD",
+      "period": "per year",
+      "n_disclosed": 11,
+      "disclosure_rate": 0.18,
+      "n_converted_from_hourly": 0,
+      "median": 159300,
+      "p25": 141250,
+      "p75": 194000,
+      "min": 75000,
+      "max": 230000
+    },
+    "skills": [
+      {
+        "skill": "C++",
+        "postings": 6,
+        "share": 0.1
+      },
+      {
+        "skill": "Linux",
+        "postings": 5,
+        "share": 0.08
+      },
+      {
+        "skill": "dbt",
+        "postings": 4,
+        "share": 0.07
+      },
+      {
+        "skill": "C",
+        "postings": 3,
+        "share": 0.05
+      },
+      {
+        "skill": "Java",
+        "postings": 2,
+        "share": 0.03
+      },
+      {
+        "skill": "SQL",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "TypeScript",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "PCI Express",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "React",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "JavaScript",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "HTML5",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "CSS3",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "Redux",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "Flux",
+        "postings": 1,
+        "share": 0.02
+      },
+      {
+        "skill": "Git",
+        "postings": 1,
+        "share": 0.02
+      }
+    ],
+    "postings_with_skill_analysis": 60
+  }
+}

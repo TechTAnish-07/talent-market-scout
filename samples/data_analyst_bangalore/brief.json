@@ -1,0 +1,202 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": "This talent market brief evaluates the Data Analyst role in Bangalore based on current demand proxies, compensation metrics, and skill distributions. With 79 relevant postings and sparse pay disclosure, hiring teams must navigate a distinct market environment.",
+  "insights": [
+    {
+      "statement": "There are 79 relevant postings across 68 distinct employers for the Data Analyst role in Bangalore.",
+      "category": "demand",
+      "supporting_postings": 79,
+      "confidence": "High"
+    },
+    {
+      "statement": "Salary disclosure is sparse with only 7 postings disclosing pay out of the total analyzed.",
+      "category": "compensation",
+      "supporting_postings": 7,
+      "confidence": "Low"
+    },
+    {
+      "statement": "The median salary stands at 1450000 INR per year, with a 25th percentile of 1100000 INR per year and a 75th percentile of 1650000 INR per year.",
+      "category": "compensation",
+      "supporting_postings": 7,
+      "confidence": "Low"
+    },
+    {
+      "statement": "SQL is the most demanded skill, appearing in 7 postings.",
+      "category": "skills",
+      "supporting_postings": 7,
+      "confidence": "Low"
+    },
+    {
+      "statement": "Python, PySpark, and Databricks each appear across 3 postings.",
+      "category": "skills",
+      "supporting_postings": 3,
+      "confidence": "Low"
+    }
+  ],
+  "recommendations": {
+    "suggested_title": "Data Analyst Talent Market Brief - Bangalore",
+    "salary_band_low": 1100000.0,
+    "salary_band_high": 1650000.0,
+    "salary_currency": "INR",
+    "salary_period": "per year",
+    "top_skills": [
+      "SQL",
+      "Python",
+      "PySpark",
+      "Databricks",
+      "Power BI",
+      "ETL",
+      "Planview",
+      "DAX"
+    ]
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "Demand is spread across multiple distinct employers with moderate posting volume and sparse pay disclosure."
+  },
+  "run_notes": {
+    "questions_and_answers": [],
+    "postings_fetched": 99,
+    "postings_analysed": 79,
+    "duplicates_removed": 1,
+    "irrelevant_removed": 20,
+    "search_retries": 0,
+    "assumptions": [
+      "Assumed Indian Rupee (INR) for currency based on Bangalore location."
+    ],
+    "warnings": []
+  },
+  "stats": {
+    "demand": {
+      "relevant_postings": 79,
+      "median_age_days": 8,
+      "share_posted_last_7_days": 0.43,
+      "top_employers": [
+        [
+          "Eurofins GSC IT DC",
+          3
+        ],
+        [
+          "Amazon",
+          3
+        ],
+        [
+          "Smiths Detection",
+          2
+        ],
+        [
+          "India\u2019s first online school",
+          2
+        ],
+        [
+          "Euromonitor",
+          2
+        ],
+        [
+          "HyrHub",
+          2
+        ],
+        [
+          "JPMorganChase",
+          2
+        ],
+        [
+          "BlackRock",
+          2
+        ]
+      ],
+      "distinct_employers": 68
+    },
+    "salary": {
+      "currency": "INR",
+      "period": "per year",
+      "n_disclosed": 7,
+      "disclosure_rate": 0.09,
+      "n_converted_from_hourly": 0,
+      "median": 1450000,
+      "p25": 1100000,
+      "p75": 1650000,
+      "min": 600000,
+      "max": 1950000
+    },
+    "skills": [
+      {
+        "skill": "SQL",
+        "postings": 7,
+        "share": 0.09
+      },
+      {
+        "skill": "Python",
+        "postings": 3,
+        "share": 0.04
+      },
+      {
+        "skill": "PySpark",
+        "postings": 3,
+        "share": 0.04
+      },
+      {
+        "skill": "Databricks",
+        "postings": 3,
+        "share": 0.04
+      },
+      {
+        "skill": "Power BI",
+        "postings": 2,
+        "share": 0.03
+      },
+      {
+        "skill": "ETL",
+        "postings": 2,
+        "share": 0.03
+      },
+      {
+        "skill": "Planview",
+        "postings": 2,
+        "share": 0.03
+      },
+      {
+        "skill": "DAX",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "Power Query",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "UPI",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "PL/SQL",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "SAS",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "SAP",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "Azure",
+        "postings": 1,
+        "share": 0.01
+      },
+      {
+        "skill": "Salesforce",
+        "postings": 1,
+        "share": 0.01
+      }
+    ],
+    "postings_with_skill_analysis": 79
+  }
+}
